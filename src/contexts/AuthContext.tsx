@@ -276,7 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearLocalAuth()
 
     // サインアウトを fire-and-forget でサーバーにも通知 (失敗しても気にしない)
-    supabase.auth.signOut().catch(() => { /* noop */ })
+    supabase.auth.signOut({ scope: 'local' }).catch(() => { /* noop */ })
 
     // React 状態を介さずハードリロードで画面遷移
     window.location.replace(window.location.origin)

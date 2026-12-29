@@ -48,6 +48,9 @@ export async function findVerifiedTotp(): Promise<Factor | null> {
   return data.totp[0] ?? null
 }
 
+/** 認証アプリに出る名前。同じ Supabase を使うアプリは登録も共通なので、同じ名前にする */
+export const TOTP_ISSUER = 'Knowledge-DB'
+
 /** 認証アプリを新しく登録する。途中でやめた登録（未確認）が残っていれば先に消す */
 export async function enrollTotp(): Promise<{ factorId: string; qrCode: string; secret: string }> {
   const { data: list, error: listError } = await supabase.auth.mfa.listFactors()
@@ -59,6 +62,7 @@ export async function enrollTotp(): Promise<{ factorId: string; qrCode: string; 
   }
   const { data, error } = await supabase.auth.mfa.enroll({
     factorType: 'totp',
+    issuer: TOTP_ISSUER,
     friendlyName: `${APP_LABEL} ${new Date().toISOString()}`,
   })
   if (error) throw error

@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { claimProfile, describeWriteError, realignAuthId } from '../api/client'
 import type { User } from '../types'
+import { microsoftLoginParams } from '../sessionGate/loginPrompt'
 
 interface AuthContextType {
   user: User | null
@@ -33,13 +34,14 @@ type ProfileResult = { user: User | null; error: string | null; reSignIn?: boole
 // ID の付け替え後に自動でサインインし直したか。2 回目は付け替えずにエラーを出す（無限リダイレクト防止）
 const REALIGN_KEY = 'knl_auth_realigned'
 
-function startMicrosoftSignIn() {
+async function startMicrosoftSignIn() {
+  const params = await microsoftLoginParams(() => supabase.rpc('auth_network_place' as never))
   supabase.auth.signInWithOAuth({
     provider: 'azure',
     options: {
       scopes: 'email profile openid Files.ReadWrite User.Read',
       redirectTo: window.location.origin,
-      queryParams: { response_type: 'code' },
+      queryParams: { response_type: 'code', ...params },
     },
   })
 }

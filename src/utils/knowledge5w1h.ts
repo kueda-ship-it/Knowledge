@@ -7,6 +7,8 @@
 //   2. checkByAi   — 「原因が書かれていない」「対応者が分からない」など内容の実質を Gemini が判定
 // AI が落ちてもルールを通っていれば起票させる (フェイルオープン)。AI 障害で業務を止めない。
 
+import { callEdgeFunction } from '../api/client';
+
 export type Aspect = 'when' | 'where' | 'who' | 'what' | 'why' | 'how';
 
 export const ASPECT_ORDER: Aspect[] = ['when', 'where', 'who', 'what', 'why', 'how'];
@@ -217,24 +219,11 @@ const AI_TIMEOUT_MS = 15000;
 // validate-knowledge Edge Function を 15 秒タイムアウト付きで呼ぶ。
 // supabase.functions.invoke は auth ロックでハングする既知の地雷があるため fetch で直接叩く。
 export async function checkByAi(input: QualityInput): Promise<AspectIssue[]> {
-    const url = (import.meta as any).env.VITE_SUPABASE_URL as string;
-    const anonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY as string;
-    if (!url || !anonKey) throw new Error('SUPABASE_ENV_MISSING');
-
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
     let res: Response;
     try {
-        res = await fetch(`${url}/functions/v1/validate-knowledge`, {
-            method: 'POST',
-            headers: {
-                'apikey': anonKey,
-                'Authorization': `Bearer ${anonKey}`,
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ knowledge: input }),
-            signal: controller.signal,
-        });
+        res = await callEdgeFunction('validate-knowledge', { knowledge: input }, controller.signal);
     } catch (e: any) {
         if (e?.name === 'AbortError') throw new Error('VALIDATE_TIMEOUT');
         throw e;

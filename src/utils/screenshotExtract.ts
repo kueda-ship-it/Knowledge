@@ -1,4 +1,5 @@
 import { KnowledgeItem } from '../types';
+import { callEdgeFunction } from '../api/client';
 
 // extract-knowledge Edge Function が返すドラフト。KnowledgeDraft の抽出専用スーパーセット
 // (FC 画面から物件名・依頼番号も読み取れるため)。
@@ -101,23 +102,11 @@ export async function extractKnowledgeFromImages(
     current: MergeCurrent,
     masters: { categories: string[]; incidents: string[] },
 ): Promise<ExtractedKnowledgeDraft> {
-    const url = (import.meta as any).env.VITE_SUPABASE_URL as string;
-    const anonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY as string;
-
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
     let res: Response;
     try {
-        res = await fetch(`${url}/functions/v1/extract-knowledge`, {
-            method: 'POST',
-            headers: {
-                'apikey': anonKey,
-                'Authorization': `Bearer ${anonKey}`,
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ images, current, masters }),
-            signal: controller.signal,
-        });
+        res = await callEdgeFunction('extract-knowledge', { images, current, masters }, controller.signal);
     } catch (e: any) {
         if (e?.name === 'AbortError') throw new Error('EXTRACT_TIMEOUT');
         throw e;

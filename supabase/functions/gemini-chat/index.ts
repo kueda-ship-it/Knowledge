@@ -187,6 +187,31 @@ draft 抽出のヒント:
 }`;
 }
 
+// 呼び出し元の本人確認。ログインした人の access token を auth に渡して確かめる。
+// 通してよければ null、断るときは返す応答
+async function refuseUnlessLoggedIn(req: Request): Promise<Response | null> {
+  const refuse = (status: number, error: string) =>
+    new Response(JSON.stringify({ error }), {
+      status,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) return refuse(401, "unauthorized");
+  try {
+    // @ts-ignore Deno.env
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
+      // @ts-ignore Deno.env
+      headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "", Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.status >= 500) return refuse(503, "auth unavailable");
+    const user = res.ok ? await res.json() : null;
+    return user?.id ? null : refuse(401, "unauthorized");
+  } catch {
+    return refuse(503, "auth unavailable");
+  }
+}
+
 // @ts-ignore Deno runtime
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -198,6 +223,9 @@ serve(async (req: Request) => {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     });
   }
+
+  const refused = await refuseUnlessLoggedIn(req);
+  if (refused) return refused;
 
   // @ts-ignore Deno.env
   const apiKey = Deno.env.get("GEMINI_API_KEY");

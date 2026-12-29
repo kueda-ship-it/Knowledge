@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { checkByRule, isPlaceholder, QualityInput } from './knowledge5w1h';
+
+// 通信の部品は読み込まない（接続先の環境変数が無くてもテストできるように）
+vi.mock('../api/client', () => ({ callEdgeFunction: vi.fn() }));
 
 const base: QualityInput = {
     title: 'フルタイムロッカー 全扉開かず（F7 ヒューズ切れ）',

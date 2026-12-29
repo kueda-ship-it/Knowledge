@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mergeDraft, ExtractedKnowledgeDraft } from './screenshotExtract';
+
+// 通信の部品は読み込まない（接続先の環境変数が無くてもテストできるように）
+vi.mock('../api/client', () => ({ callEdgeFunction: vi.fn() }));
 
 const FULL_DRAFT: ExtractedKnowledgeDraft = {
     title: 'フルタイムロッカー 全扉開かず（F7 ヒューズ切れ）',

@@ -7,7 +7,7 @@ import { fetchAllPages, pagedPath } from '../utils/fetchAllPages';
 // localStorage から JWT と有効期限を直接読む (supabase-js の auth ロック待ち回避)。
 // supabase-js v2 の保存形式は access_token / expires_at(秒) を持つ。
 function readStoredAuth(): { token: string | null; expiresAtMs: number | null } {
-    const url = (import.meta as any).env.VITE_SUPABASE_URL as string;
+    const url = import.meta.env.VITE_SUPABASE_URL as string;
     try {
         const ref = url.match(/https?:\/\/([^.]+)\./)?.[1];
         if (ref) {
@@ -31,7 +31,7 @@ function timeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 
 // localStorage から refresh_token を読む。
 function readStoredRefreshToken(): string | null {
-    const url = (import.meta as any).env.VITE_SUPABASE_URL as string;
+    const url = import.meta.env.VITE_SUPABASE_URL as string;
     try {
         const ref = url.match(/https?:\/\/([^.]+)\./)?.[1];
         if (ref) {
@@ -49,8 +49,8 @@ function readStoredRefreshToken(): string | null {
 // /auth/v1/token?grant_type=refresh_token を直接叩き、結果を localStorage に書き戻す
 // (Realtime 再接続ストーム中に refreshSession() が詰まり 401 を救えない事例への対策)。
 async function refreshViaRest(): Promise<string | null> {
-    const url = (import.meta as any).env.VITE_SUPABASE_URL as string;
-    const anonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY as string;
+    const url = import.meta.env.VITE_SUPABASE_URL as string;
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
     const refreshToken = readStoredRefreshToken();
     if (!refreshToken) return null;
     try {
@@ -122,8 +122,8 @@ async function rawRest(
     path: string,
     init: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; prefer?: string; signal?: AbortSignal }
 ): Promise<Response> {
-    const url = (import.meta as any).env.VITE_SUPABASE_URL as string;
-    const anonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY as string;
+    const url = import.meta.env.VITE_SUPABASE_URL as string;
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 
     const doFetch = (token: string) => {
         const headers: Record<string, string> = {
@@ -150,6 +150,12 @@ async function rawRest(
         }
     }
     return res;
+}
+
+// Edge Function の呼び出し。ログインした人の access token を付け、期限切れなら更新してやり直す。
+// supabase.functions.invoke は auth ロックで送信前にハングする事例があるため使わない。
+export function callEdgeFunction(name: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+    return rawRest(`/functions/v1/${name}`, { method: 'POST', body, signal });
 }
 
 // 1000 行を超えうる一覧・マスタの読み取り。1000 行ずつ区切って最後まで読む（設計基準 M38）。
@@ -1283,23 +1289,12 @@ export const apiClient = {
 
         // supabase.functions.invoke は auth ロックで送信前にハングする事例があるため fetch 直叩き。
         // 画像付き (Gemini vision) は処理が 30 秒を超えることがあるため 60 秒に延長。
-        const url = (import.meta as any).env.VITE_SUPABASE_URL as string;
-        const anonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY as string;
         const timeoutMs = images?.length ? 60000 : 30000;
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), timeoutMs);
         let res: Response;
         try {
-            res = await fetch(`${url}/functions/v1/gemini-chat`, {
-                method: 'POST',
-                headers: {
-                    'apikey': anonKey,
-                    'Authorization': `Bearer ${anonKey}`,
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ query, history, knowledge: kSlim, proposals: pSlim, images: images?.length ? images : undefined }),
-                signal: ctrl.signal,
-            });
+            res = await callEdgeFunction('gemini-chat', { query, history, knowledge: kSlim, proposals: pSlim, images: images?.length ? images : undefined }, ctrl.signal);
         } catch (e: any) {
             if (e?.name === 'AbortError') throw new Error('GEMINI_TIMEOUT');
             throw e;

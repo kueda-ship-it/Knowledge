@@ -27,6 +27,24 @@
 @keyframes sg-spin { to { transform: rotate(1turn); } }
 .sg-notice { position: fixed; top: 12px; left: 50%; z-index: 9999; transform: translateX(-50%); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; width: calc(100vw - 24px); max-width: 520px; box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--sg-line); border-radius: 10px; background: var(--sg-panel); font-size: 13px; }
 .sg-card .mfa-steps { margin: 0; padding-left: 1.4em; font-size: 14px; }
-.sg-card .mfa-steps + .sg-key { padding: 8px 10px; border: 1px solid var(--sg-line); border-radius: 8px; font-size: 15px; user-select: all; }
-.sg-card .sg-key + .sg-btn { width: 100%; margin-top: 8px; }
 .sg-secret[open] > :not(summary) { margin-top: 8px; }
+.sg-card .mfa-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 8px;
+  text-align: left;
+}
+.sg-card .mfa-copy > span {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.sg-card .mfa-copy > code {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.sg-card .mfa-copy > button {
+  min-width: 104px;
+}
